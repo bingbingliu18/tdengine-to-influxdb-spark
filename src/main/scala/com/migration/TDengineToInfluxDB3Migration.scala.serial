@@ -1,0 +1,120 @@
+package com.migration
+
+import org.apache.spark.sql.{DataFrame, SparkSession}
+import org.apache.spark.sql.functions._
+import com.typesafe.config.ConfigFactory
+import org.slf4j.LoggerFactory
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+object TDengineToInfluxDB3Migration {
+  private val logger = LoggerFactory.getLogger(this.getClass)
+  
+  def main(args: Array[String]): Unit = {
+    val config = ConfigFactory.load()
+    
+    val spark = SparkSession.builder()
+      .appName("TDengine-InfluxDB3-Migration")
+      .config("spark.sql.adaptive.enabled", "true")
+      .config("spark.sql.adaptive.coalescePartitions.enabled", "true")
+      .config("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
+      .getOrCreate()
+
+    try {
+      // 从本地文件读取配置（通过--files传递）
+      val configFile = new java.io.File("voltage_migration.conf")
+      val migrationConfig = if (configFile.exists()) {
+        MigrationConfig.fromFile("voltage_migration.conf")
+      } else {
+        MigrationConfig.fromConfig(config)
+      }
+      val partitioner = new DataPartitioner(migrationConfig)
+      val reader = new TDengineReader(spark, migrationConfig)
+      val writer = new InfluxDB3Writer(migrationConfig)
+      val tracker = new ProgressTracker(migrationConfig.checkpointPath)
+      
+      logger.info(s"开始迁移任务: ${migrationConfig.sourceTable} -> ${migrationConfig.targetMeasurement}")
+      
+      val timeRanges = partitioner.generateTimePartitions()
+      val totalPartitions = timeRanges.length
+      
+      timeRanges.zipWithIndex.foreach { case (timeRange, index) =>
+        val partitionId = s"partition_${index}"
+        
+        if (!tracker.isPartitionCompleted(partitionId)) {
+          logger.info(s"处理分区 ${index + 1}/$totalPartitions: ${timeRange.start} - ${timeRange.end}")
+          
+          val data = reader.readTimeRange(timeRange)
+          val recordCount = data.count()
+          
+          if (recordCount > 0) {
+            writer.writeData(data, timeRange)
+            tracker.markPartitionCompleted(partitionId, recordCount)
+            logger.info(s"分区 ${index + 1} 完成，记录数: $recordCount")
+          } else {
+            logger.info(s"分区 ${index + 1} 无数据，跳过")
+            tracker.markPartitionCompleted(partitionId, 0)
+          }
+        } else {
+          logger.info(s"分区 ${index + 1} 已完成，跳过")
+        }
+      }
+      
+      logger.info("迁移任务完成")
+      
+    } catch {
+      case e: Exception =>
+        logger.error("迁移任务失败", e)
+        throw e
+    } finally {
+      spark.stop()
+    }
+  }
+}
+
+case class MigrationConfig(
+  sourceRestUrl: String,
+  sourceUsername: String,
+  sourcePassword: String,
+  sourceDatabase: String,
+  sourceTable: String,
+  targetUrl: String,
+  targetToken: String,
+  targetOrg: String,
+  targetBucket: String,
+  targetMeasurement: String,
+  startTime: String,
+  endTime: String,
+  partitionSize: String,
+  batchSize: Int,
+  checkpointPath: String
+)
+
+object MigrationConfig {
+  def fromFile(filename: String): MigrationConfig = {
+    val config = com.typesafe.config.ConfigFactory.parseFile(new java.io.File(filename))
+    fromConfig(config)
+  }
+  
+  def fromConfig(config: com.typesafe.config.Config): MigrationConfig = {
+    MigrationConfig(
+      sourceRestUrl = config.getString("migration.source.rest-url"),
+      sourceUsername = config.getString("migration.source.username"),
+      sourcePassword = config.getString("migration.source.password"),
+      sourceDatabase = config.getString("migration.source.database"),
+      sourceTable = config.getString("migration.source.table"),
+      targetUrl = config.getString("migration.target.url"),
+      targetToken = config.getString("migration.target.token"),
+      targetOrg = config.getString("migration.target.org"),
+      targetBucket = config.getString("migration.target.bucket"),
+      targetMeasurement = config.getString("migration.target.measurement"),
+      startTime = config.getString("migration.time-range.start"),
+      endTime = config.getString("migration.time-range.end"),
+      partitionSize = config.getString("migration.partition.size"),
+      batchSize = config.getInt("migration.batch-size"),
+      checkpointPath = config.getString("migration.checkpoint.path")
+    )
+  }
+}
+
+case class TimeRange(start: String, end: String)

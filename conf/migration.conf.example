@@ -1,0 +1,32 @@
+# Example configuration for TDengine to InfluxDB 3.0 migration
+# Copy this file and customize for your environment
+
+tdengine {
+  # TDengine server configuration
+  host = "your-tdengine-host"
+  port = 6030
+  database = "your_database"
+  username = "root"
+  password = "taosdata"
+  table = "your_table"
+}
+
+influxdb {
+  # InfluxDB 3.0 configuration
+  url = "https://your-influxdb-host:8181"
+  token = "your-influxdb-api-token"
+  organization = "your-org-or-database-name"
+  bucket = "your-bucket-or-database-name"
+  measurement = "your_measurement_name"
+}
+
+migration {
+  # Migration time range (YYYY-MM-DD format)
+  start_date = "2025-01-01"
+  end_date = "2025-01-31"
+  
+  # Batch size for writing to InfluxDB
+  # Recommended: 5000 for optimal performance
+  # Reduce if experiencing memory issues
+  batch_size = 5000
+}
