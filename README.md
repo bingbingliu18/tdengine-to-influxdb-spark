@@ -76,11 +76,11 @@ Create a configuration file (e.g., `conf/migration.conf`):
 
 ```hocon
 tdengine {
-  host = "172.31.71.61"
+  host = "your-tdengine-host"
   port = 6030
   database = "voltage_db"
   username = "root"
-  password = "taosdata"
+  password = "your_password"
   table = "voltage_data"
 }
 
@@ -132,11 +132,11 @@ s3://your-bucket/configs/migration.conf]
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `host` | TDengine server host | `172.31.71.61` |
+| `host` | TDengine server host | `your-tdengine-host` |
 | `port` | TDengine port (REST API uses 6041) | `6030` |
 | `database` | Source database name | `voltage_db` |
 | `username` | TDengine username | `root` |
-| `password` | TDengine password | `taosdata` |
+| `password` | TDengine password | `your_password` |
 | `table` | Source table name | `voltage_data` |
 
 ### InfluxDB Configuration
@@ -224,7 +224,7 @@ influxdb3 query \
 
 ```bash
 # Source count (TDengine)
-curl -u root:taosdata -d "SELECT COUNT(*) FROM voltage_db.voltage_data WHERE ts >= '2025-06-01 00:00:00' AND ts < '2025-06-08 00:00:00'" http://tdengine-host:6041/rest/sql
+curl -u root:your_password -d "SELECT COUNT(*) FROM voltage_db.voltage_data WHERE ts >= '2025-06-01 00:00:00' AND ts < '2025-06-08 00:00:00'" http://tdengine-host:6041/rest/sql
 
 # Target count (InfluxDB)
 influxdb3 query --database device --host "https://influxdb-host:8181" --token "token" "SELECT count(*) FROM voltage_data WHERE time >= '2025-06-01T00:00:00Z' AND time < '2025-06-08T00:00:00Z'"

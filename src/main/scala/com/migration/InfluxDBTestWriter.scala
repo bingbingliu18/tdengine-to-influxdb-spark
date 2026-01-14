@@ -15,8 +15,8 @@ object InfluxDBTestWriter {
       println("开始InfluxDB 3.0写入测试...")
       
       // InfluxDB配置
-      val targetUrl = "https://k9lvwyq8w7-5bc2krpa3h3ehv.timestream-influxdb.us-east-1.on.aws:8181"
-      val targetToken = "apiv3_Dzdf7jhRa-QCWgxUF3JolAUYAjkwTKawW4s_ajnESqPBcODmk-KOemPPrw6eZyeZdFWc3IZ1CJs1Eqcg0fPU7A"
+      val targetUrl = "https://your-influxdb-host:8181"
+      val targetToken = "your-influxdb-token"
       val targetBucket = "test"
       val targetMeasurement = "test_measurement"
       
